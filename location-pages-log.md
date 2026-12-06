@@ -2,7 +2,7 @@
 
 Every suburb location page on showlimousines.com.au. Each monthly run builds the next 6 **Limousine Hire [Suburb]** and next 6 **Wedding Car Hire [Suburb]** pages, skipping anything already logged here.
 
-- **Suburb source:** https://www.lovelimousines.com.au/service-areas/ (suburb names only). Order: alphabetical, all Sydney suburbs before any Wollongong/Illawarra ones. As fetched on 14 Oct 2026 and again on 9 Nov 2026 the list has 682 unique suburbs, all Greater Sydney — no Wollongong/Illawarra suburbs.
+- **Suburb source:** https://www.lovelimousines.com.au/service-areas/ (suburb names only). Order: alphabetical, all Sydney suburbs before any Wollongong/Illawarra ones. As fetched on 14 Oct 2026, 9 Nov 2026 and 7 Dec 2026 the list has 682 unique suburbs, all Greater Sydney — no Wollongong/Illawarra suburbs.
 - **Slugs:** `limo-hire-[suburb]/` and `wedding-car-hire-[suburb]/`. Pages are PINNED in `build.js`; `content/[slug].md` records title/description.
 - **Rules:** unique copy per page, real fleet/details only, no Hummers on Wollongong/Illawarra pages, not in the main menu, every page in `sitemap.xml`.
 
@@ -34,6 +34,18 @@ Every suburb location page on showlimousines.com.au. Each monthly run builds the
 | 2026-11-09 | Ambarvale | 2560 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-ambarvale/ |
 | 2026-11-09 | Annandale | 2038 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-annandale/ |
 | 2026-11-09 | Annangrove | 2156 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-annangrove/ |
+| 2026-12-07 | Arcadia | 2159 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-arcadia/ |
+| 2026-12-07 | Arncliffe | 2205 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-arncliffe/ |
+| 2026-12-07 | Arndell Park | 2148 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-arndell-park/ |
+| 2026-12-07 | Artarmon | 2064 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-artarmon/ |
+| 2026-12-07 | Ashbury | 2193 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-ashbury/ |
+| 2026-12-07 | Ashcroft | 2168 | Limousine Hire | https://www.showlimousines.com.au/limo-hire-ashcroft/ |
+| 2026-12-07 | Arcadia | 2159 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-arcadia/ |
+| 2026-12-07 | Arncliffe | 2205 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-arncliffe/ |
+| 2026-12-07 | Arndell Park | 2148 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-arndell-park/ |
+| 2026-12-07 | Artarmon | 2064 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-artarmon/ |
+| 2026-12-07 | Ashbury | 2193 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-ashbury/ |
+| 2026-12-07 | Ashcroft | 2168 | Wedding Car Hire | https://www.showlimousines.com.au/wedding-car-hire-ashcroft/ |
 
 ## Pages that existed before this log (counted as built)
 
@@ -57,4 +69,4 @@ Every suburb location page on showlimousines.com.au. Each monthly run builds the
 
 ## Next up
 
-Next run starts at **Arcadia** (2159), then Arncliffe, Arndell Park, Artarmon, Ashbury, Ashcroft — for both types. Skip Bankstown, Campbelltown, Liverpool, Marrickville, Parramatta and Penrith for Limousine Hire (already built).
+Next run starts at **Ashfield** (2131), then Asquith, Auburn, Austral, Avalon Beach, Badgerys Creek — for both types. Skip Bankstown, Campbelltown, Liverpool, Marrickville, Parramatta and Penrith for Limousine Hire (already built).
