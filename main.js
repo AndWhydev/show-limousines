@@ -400,8 +400,10 @@
               var data = {};
               new FormData(form).forEach(function (v, k) { data[k] = v; });
 
-              // Two hops: (1) reserve a sequential ref + compose email body on the server,
-              // (2) relay to Web3Forms from the browser (their free tier requires client-side POST).
+              // One hop: the server reserves a sequential ref, composes the email and sends it
+              // with Resend. success:true = email accepted; the server rolls its own ref back
+              // on a failed send. (rollback() below is only used by the commented Web3Forms
+              // fallback relay — kept so that path can be restored.)
               function rollback() {
                 // Fire-and-forget DECR so an unsent enquiry doesn't leave a gap in the numbering.
                 // keepalive: true lets the request survive page unload if the user rage-closes the tab.
@@ -428,8 +430,18 @@
                 return r.json().then(function (j) { return { ok: r.ok, body: j }; })
                   .catch(function () { return { ok: r.ok, body: { success: r.ok } }; });
               }).then(function (res) {
-                if (!res.ok || !res.body || !res.body.success || !res.body.submit_to) {
-                  // Server didn't reserve a ref → nothing to roll back.
+                if (!res.ok || !res.body || !res.body.success) {
+                  // Server already rolled back any ref it reserved → nothing to roll back here.
+                  fail((res.body && res.body.message) || 'Something went wrong — please try again or call us on 0422 023 413.', false);
+                  return;
+                }
+                showThankYou(form, res.body);
+
+                /* ---- Web3Forms fallback relay (UNUSED since the Resend switch) ----
+                   Restore together with the commented payload block in api/enquiry.js:
+                   swap the two lines above for this browser-side relay.
+
+                if (!res.body.submit_to) {
                   fail((res.body && res.body.message) || 'Something went wrong — please try again or call us on 0422 023 413.', false);
                   return;
                 }
@@ -445,12 +457,12 @@
                   if (r2.ok && r2.body && r2.body.success) {
                     showThankYou(form, res.body);
                   } else {
-                    // Web3Forms rejected — the ref was reserved but never used, so roll it back.
                     fail((r2.body && r2.body.message) || 'Email delivery failed — please try again or call us on 0422 023 413.', true);
                   }
                 }).catch(function () {
                   fail('Email delivery failed — please try again or call us on 0422 023 413.', true);
                 });
+                ------------------------------------------------------------------ */
               }).catch(function () {
                 fail('Network error — please try again or call us on 0422 023 413.', false);
               });

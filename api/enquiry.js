@@ -2,14 +2,27 @@
    /api/enquiry — Vercel Function
    Receives quote-form POSTs, atomically increments a sequential
    enquiry counter in Upstash Redis, formats a rich email body,
-   and forwards to Web3Forms for delivery to info@showlimousines.com.au.
+   and sends it with Resend from the client's own verified domain
+   to info@showlimousines.com.au (Reply-To = the customer).
+
+   Needs RESEND_API_KEY in the Vercel project's environment.
 
    Response: { success: boolean, ref?: number, message?: string }
+   success:true means Resend accepted the email; the browser then
+   shows the thank-you state. On failure the reserved ref is rolled
+   back here (no counter gaps) and success:false is returned.
    ============================================================ */
 'use strict';
 
-const WEB3FORMS_KEY = 'd0b81b3f-7a21-4f85-8daf-99a4816cdc69';
-const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
+// Web3Forms fallback — UNUSED since the switch to Resend (Dec 2026). Kept so
+// the old browser-relay path can be restored if Resend ever has to be dropped:
+// see the commented block at the end of the handler and in main.js.
+// const WEB3FORMS_KEY = 'd0b81b3f-7a21-4f85-8daf-99a4816cdc69';
+// const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
+
+const RESEND_URL = 'https://api.resend.com/emails';
+const MAIL_FROM = 'Show Limousines <info@showlimousines.com.au>';
+const MAIL_TO = 'info@showlimousines.com.au';
 const COUNTER_KEY = 'sl:enquiry_counter';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -116,17 +129,38 @@ module.exports = async function handler(req, res) {
   if (occasion) subjectParts.push(occasion);
   var subject = subjectParts.join(' · ');
 
-  // Web3Forms free tier blocks server-to-server POSTs — the browser must be the
-  // client. We return the fully-composed Web3Forms payload so main.js can relay
-  // it from the browser in a second hop.
-  // from_name = customer's name so the inbox sender reads "Alice" not "Show
-  // Limousines Website". replyto (not email) keeps the customer's address out
-  // of the rendered body while still wiring Gmail's Reply button correctly;
-  // it's omitted when the email doesn't look valid.
-  // DELIBERATELY no individual field keys (Name/Phone/Email/etc) — sending
-  // those triggers Web3Forms Pro's summary template, which prepends "Form
-  // Submission Data from your website..." and buries our real body below the
-  // mobile preview cutoff. Sending only `message` makes Web3Forms use it raw.
+  // Send with Resend. Plain-text body, exactly the composed message above —
+  // the same subject and body Web3Forms used to deliver. Reply-To = customer
+  // (omitted when the address doesn't look valid), so Mick's Reply button
+  // goes straight to them.
+  var mail = {
+    from: MAIL_FROM,
+    to: [MAIL_TO],
+    subject: subject,
+    text: enquiryBody,
+  };
+  if (EMAIL_RE.test(email)) mail.reply_to = email;
+
+  var sent = await sendResend(mail);
+  if (!sent.ok) {
+    // The ref was reserved but the email never went out — give it back so the
+    // numbering has no gap (same rule the browser-side rollback used to apply).
+    if (ref) await upstash(['decr', COUNTER_KEY]);
+    console.error('[enquiry] Resend send failed:', sent.status, sent.error);
+    return res.status(502).json({
+      success: false,
+      message: 'Email delivery failed — please try again or call us on 0422 023 413.'
+    });
+  }
+
+  return res.status(200).json({ success: true, ref: ref });
+
+  /* ---- Web3Forms fallback (UNUSED) ----------------------------------------
+     Web3Forms' free tier blocks server-to-server POSTs, so the old flow
+     returned the composed payload and main.js relayed it from the browser.
+     To restore: uncomment WEB3FORMS_KEY/URL above, replace the Resend send
+     above with this return, and uncomment the relay block in main.js.
+
   var payload = {
     access_key: WEB3FORMS_KEY,
     subject: subject,
@@ -140,4 +174,20 @@ module.exports = async function handler(req, res) {
     ref: ref,
     submit_to: { url: WEB3FORMS_URL, payload: payload }
   });
+  ------------------------------------------------------------------------- */
 };
+
+async function sendResend(mail) {
+  var key = process.env.RESEND_API_KEY;
+  if (!key) return { ok: false, status: 0, error: 'RESEND_API_KEY is not set' };
+  var headers = { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
+  try {
+    var r = await fetch(RESEND_URL, { method: 'POST', headers: headers, body: JSON.stringify(mail) });
+    if (r.ok) return { ok: true, status: r.status };
+    var t = '';
+    try { t = await r.text(); } catch (e) {}
+    return { ok: false, status: r.status, error: t.slice(0, 300) };
+  } catch (e) {
+    return { ok: false, status: 0, error: String(e && e.message || e) };
+  }
+}
