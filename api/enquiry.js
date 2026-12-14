@@ -21,7 +21,11 @@
 // const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
 
 const RESEND_URL = 'https://api.resend.com/emails';
-const MAIL_FROM = 'Show Limousines <info@showlimousines.com.au>';
+// From = the customer's name shown against enquiries@ on the verified domain,
+// so Mick's inbox lists who the enquiry is from. Not info@: sending info@ ->
+// info@ made Gmail file a copy in the Sent folder.
+const MAIL_FROM_ADDRESS = 'enquiries@showlimousines.com.au';
+const MAIL_FROM_FALLBACK_NAME = 'Show Limousines';
 const MAIL_TO = 'info@showlimousines.com.au';
 const COUNTER_KEY = 'sl:enquiry_counter';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -134,7 +138,7 @@ module.exports = async function handler(req, res) {
   // (omitted when the address doesn't look valid), so Mick's Reply button
   // goes straight to them.
   var mail = {
-    from: MAIL_FROM,
+    from: formatFrom(name),
     to: [MAIL_TO],
     subject: subject,
     text: enquiryBody,
@@ -176,6 +180,20 @@ module.exports = async function handler(req, res) {
   });
   ------------------------------------------------------------------------- */
 };
+
+// Build `"Display Name" <address>` safely: drop CR/LF and other control
+// characters (header injection), escape backslash and double quote, and always
+// quote the name so commas, angle brackets, @ and the like can't split it into
+// extra addresses.
+function formatFrom(displayName) {
+  var clean = String(displayName == null ? '' : displayName)
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
+  if (!clean) clean = MAIL_FROM_FALLBACK_NAME;
+  return '"' + clean.replace(/[\\"]/g, '\\$&') + '" <' + MAIL_FROM_ADDRESS + '>';
+}
 
 async function sendResend(mail) {
   var key = process.env.RESEND_API_KEY;
