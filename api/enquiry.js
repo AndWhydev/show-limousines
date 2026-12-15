@@ -44,6 +44,86 @@ const FIELD_ORDER = [
   ['comments', 'Comments'],
 ];
 
+// ---- Spam checks (Dec 2026) ------------------------------------------------
+// Bots POST straight to this endpoint and skip the page's own validation. All
+// checks run before the counter is reserved and before any email is sent.
+//   'spam'  -> dropped silently with the honeypot's success-style response.
+//   message -> a value a real customer could submit through the form, so the
+//              form shows it and they can fix it. Never a fake thank-you.
+const SITE_HOSTS = ['www.showlimousines.com.au', 'showlimousines.com.au'];
+
+// Every option used by the quote forms (wording differs slightly between
+// pages). Add any new dropdown option here too, or it will be refused.
+const OCCASIONS = [
+  'Wedding', 'Airport Transfer', 'School Formal', "Hen's Party", "Buck's Party",
+  'Birthday', 'Corporate Event', 'Concert Transfer', 'General Hire',
+  'Christmas Party', 'Cruise Transfer', 'Other', 'Other – please specify',
+].map(normOccasion);
+
+function normOccasion(v) {
+  return trim(v).toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ');
+}
+
+function isFromSite(req) {
+  var h = req.headers || {};
+  // Origin decides when present; Referer is only used when it is absent/"null".
+  var source = h.origin && h.origin !== 'null' ? h.origin : h.referer;
+  try { return SITE_HOSTS.indexOf(new URL(source).hostname) !== -1; }
+  catch (e) { return false; }
+}
+
+// True for a real calendar date that is today or later. The form's minimum is
+// the visitor's LOCAL date, so "today" here is the date in the last timezone on
+// earth (UTC-12): an overseas customer booking for their today is never refused.
+function isTodayOrLater(value) {
+  var y, mo, d;
+  var m = value.match(/^(\d{4,6})-(\d{2})-(\d{2})$/);
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else {
+    // Old browsers without a date picker show a text box: accept dd/mm/yyyy.
+    m = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return false;
+    y = +m[3]; mo = +m[2]; d = +m[1];
+  }
+  var t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return false;
+  var today = new Date(Date.now() - 12 * 3600 * 1000).toISOString().slice(0, 10);
+  return t.getTime() >= Date.parse(today);
+}
+
+// Returns null when the enquiry is fine, otherwise { reason, message? }.
+// No message = spam, drop silently.
+function checkEnquiry(body) {
+  var occasion = normOccasion(body.occasion);
+  var digits = trim(body.phone).replace(/\D/g, '');
+
+  // The form sends an empty value for its placeholder, never this text.
+  if (occasion === 'select an occasion') return { reason: 'occasion placeholder' };
+  if (!isTodayOrLater(trim(body.date))) return { reason: 'date' };
+  // Same digit 7+ times in a row, e.g. +79990000000 or 0000000000.
+  if (/(\d)\1{6}/.test(digits)) return { reason: 'phone repeated digits' };
+
+  // 8 digits = a landline without area code. The upper limit is loose so two
+  // numbers typed in the one field still get through.
+  if (digits.length < 8 || digits.length > 30) {
+    return { reason: 'phone length', message: 'Please check your phone number, or call us on 0422 023 413.' };
+  }
+  // The dropdown is not a required field on the pages, so customers can leave
+  // it blank; browser translation can also change an option's value.
+  if (OCCASIONS.indexOf(occasion) === -1) {
+    return { reason: 'occasion', message: 'Please select an occasion from the list, or call us on 0422 023 413.' };
+  }
+  return null;
+}
+
+function dropAsSpam(res, reason) {
+  console.warn('[enquiry] dropped as spam:', reason); // reason only, no personal details
+  return res.status(200).json({ success: true, ref: null });
+}
+
 function isoToAuDate(iso) {
   // "2026-07-28" -> "28/07/2026". Anything else passes through untouched.
   if (typeof iso !== 'string') return '';
@@ -76,6 +156,9 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ success: false, message: 'Method not allowed' });
   }
 
+  // Only the site's own pages may use this endpoint (including the rollback).
+  if (!isFromSite(req)) return dropAsSpam(res, 'origin');
+
   // Vercel auto-parses JSON when Content-Type: application/json.
   var body = req.body;
   if (typeof body === 'string') {
@@ -100,6 +183,13 @@ module.exports = async function handler(req, res) {
   var email = trim(body.email);
   if (!name || !phone || !email) {
     return res.status(400).json({ success: false, message: 'Name, phone and email are required.' });
+  }
+
+  var problem = checkEnquiry(body);
+  if (problem && !problem.message) return dropAsSpam(res, problem.reason);
+  if (problem) {
+    console.warn('[enquiry] returned to customer:', problem.reason);
+    return res.status(400).json({ success: false, message: problem.message });
   }
 
   var ref = await upstash(['incr', COUNTER_KEY]);
