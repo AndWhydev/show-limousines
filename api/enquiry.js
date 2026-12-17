@@ -52,19 +52,11 @@ const FIELD_ORDER = [
 //              form shows it and they can fix it. Never a fake thank-you.
 const SITE_HOSTS = ['www.showlimousines.com.au', 'showlimousines.com.au'];
 
-// Every option used by the quote forms (wording differs slightly between
-// pages). Add any new dropdown option here too, or it will be refused.
-const OCCASIONS = [
-  'Wedding', 'Airport Transfer', 'School Formal', "Hen's Party", "Buck's Party",
-  'Birthday', 'Corporate Event', 'Concert Transfer', 'General Hire',
-  'Christmas Party', 'Cruise Transfer', 'Other', 'Other – please specify',
-].map(normOccasion);
-
-function normOccasion(v) {
-  return trim(v).toLowerCase()
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u2013\u2014]/g, '-')
-    .replace(/\s+/g, ' ');
+// Occasion is optional. Blank, or the dropdown's placeholder text, counts as
+// not chosen; anything else is passed through as sent.
+function chosenOccasion(v) {
+  var val = trim(v);
+  return /^select an occasion$/i.test(val) ? '' : val;
 }
 
 function isFromSite(req) {
@@ -97,11 +89,8 @@ function isTodayOrLater(value) {
 // Returns null when the enquiry is fine, otherwise { reason, message? }.
 // No message = spam, drop silently.
 function checkEnquiry(body) {
-  var occasion = normOccasion(body.occasion);
   var digits = trim(body.phone).replace(/\D/g, '');
 
-  // The form sends an empty value for its placeholder, never this text.
-  if (occasion === 'select an occasion') return { reason: 'occasion placeholder' };
   if (!isTodayOrLater(trim(body.date))) return { reason: 'date' };
   // Same digit 7+ times in a row, e.g. +79990000000 or 0000000000.
   if (/(\d)\1{6}/.test(digits)) return { reason: 'phone repeated digits' };
@@ -110,11 +99,6 @@ function checkEnquiry(body) {
   // numbers typed in the one field still get through.
   if (digits.length < 8 || digits.length > 30) {
     return { reason: 'phone length', message: 'Please check your phone number, or call us on 0422 023 413.' };
-  }
-  // The dropdown is not a required field on the pages, so customers can leave
-  // it blank; browser translation can also change an option's value.
-  if (OCCASIONS.indexOf(occasion) === -1) {
-    return { reason: 'occasion', message: 'Please select an occasion from the list, or call us on 0422 023 413.' };
   }
   return null;
 }
@@ -194,7 +178,7 @@ module.exports = async function handler(req, res) {
 
   var ref = await upstash(['incr', COUNTER_KEY]);
 
-  var occasion = trim(body.occasion) || 'General enquiry';
+  var occasion = chosenOccasion(body.occasion) || 'General enquiry';
   var auDate = isoToAuDate(trim(body.date));
   var submittedFrom = trim(body.submitted_from) || '(unknown page)';
 
@@ -205,6 +189,7 @@ module.exports = async function handler(req, res) {
   FIELD_ORDER.forEach(function (pair) {
     var key = pair[0], label = pair[1];
     var val = key === 'date' ? auDate : trim(body[key]);
+    if (key === 'occasion') val = chosenOccasion(val) || 'Not specified';
     if (!val) return;
     lines.push(label + ': ' + val);
   });

@@ -495,7 +495,7 @@ function quoteForm(heading, sub) {
             <div class="quote-field full"><label for="qPickupLoc">Pick up location</label><input type="text" id="qPickupLoc" name="pickup_location" placeholder="Suburb or full address"></div>
             <div class="quote-field full"><label for="qDropoffLoc">Drop off location</label><input type="text" id="qDropoffLoc" name="dropoff_location" placeholder="Suburb or full address"></div>
             <div class="quote-field"><label for="qPax">Number of passengers</label><input type="number" id="qPax" name="passengers" min="1" max="20" placeholder="e.g. 8"></div>
-            <div class="quote-field"><label for="qOccasion">Occasion <span class="req">*</span></label><select id="qOccasion" name="occasion" required><option value="">Select an occasion</option>${OCCASION_OPTS.map(o => `<option>${esc(o)}</option>`).join('')}</select></div>
+            <div class="quote-field"><label for="qOccasion">Occasion</label><select id="qOccasion" name="occasion"><option value="">Select an occasion</option>${OCCASION_OPTS.map(o => `<option>${esc(o)}</option>`).join('')}</select></div>
             <div class="quote-field full"><label for="qComments">Additional Comments</label><textarea id="qComments" name="comments" placeholder="Run sheet, special requests, anything we should know…"></textarea></div>
             <div class="quote-submit"><button type="submit" class="btn-pill btn-pill--gold btn-magnetic" style="width:100%; justify-content:center;">Send Message <span class="btn-pill__arrow" aria-hidden="true">${ARROW}</span></button></div>
           </form>
